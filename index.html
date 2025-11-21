@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Industrial Timer // Enhanced</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;600&display=swap');
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #f5f5f5;
+            font-family: 'Space Grotesk', sans-serif;
+            color: #1a1a1a;
+            user-select: none;
+            cursor: none; 
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 40px;
+            box-sizing: border-box;
+        }
+
+        #ui-layer header {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .auto-fade {
+            animation: fadeOut 1s ease-in-out forwards;
+            animation-delay: 5s;
+        }
+
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+
+        h1 {
+            font-weight: 600;
+            font-size: 1.2rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin: 0;
+            border-left: 3px solid #ff4d4d;
+            padding-left: 15px;
+            opacity: 0.9;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .status-display {
+            font-size: 4rem;
+            font-weight: 300;
+            opacity: 0.08;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            white-space: nowrap;
+            transition: opacity 0.3s;
+        }
+
+        #timer-readout {
+            font-variant-numeric: tabular-nums;
+            font-size: 1.5rem;
+            color: #ff4d4d;
+            font-weight: 600;
+        }
+
+        #particle-count {
+            font-size: 0.85rem;
+            opacity: 0.6;
+            margin-top: 4px;
+        }
+
+        #loader {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #f5f5f5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 999;
+            transition: opacity 1s;
+            cursor: default;
+        }
+
+        #intro-screen {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, #f5f5f5 0%, #e8e8e8 50%, #dcdcdc 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 900;
+            pointer-events: auto;
+            transition: opacity 0.6s ease;
+        }
+
+        .intro-card {
+            max-width: 640px;
+            width: 90%;
+            background: rgba(255,255,255,0.95);
+            border: 1px solid rgba(0,0,0,0.08);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+            padding: 28px 26px 22px;
+            border-radius: 12px;
+            box-sizing: border-box;
+        }
+
+        .intro-tag {
+            font-size: 0.7rem;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            opacity: 0.6;
+            margin-bottom: 6px;
+            color: #666;
+        }
+
+        .intro-title {
+            font-size: 1.6rem;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            margin: 0 0 10px;
+            color: #1a1a1a;
+        }
+
+        .intro-sub {
+            font-size: 0.9rem;
+            opacity: 0.75;
+            margin-bottom: 18px;
+            color: #333;
+        }
+
+        .intro-grid {
+            display: grid;
+            grid-template-columns: 1.3fr 1.1fr;
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+
+        .intro-block-title {
+            font-size: 0.75rem;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            opacity: 0.7;
+            margin-bottom: 6px;
+            color: #444;
+        }
+
+        .intro-list {
+            font-size: 0.8rem;
+            opacity: 0.82;
+            list-style: none;
+            padding-left: 0;
+            margin: 0;
+            color: #333;
+        }
+
+        .intro-list li {
+            margin-bottom: 4px;
+        }
+
+        .intro-warning {
+            font-size: 0.75rem;
+            margin-top: 6px;
+            opacity: 0.6;
+            color: #666;
+        }
+
+        .intro-bottom {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .intro-meta {
+            font-size: 0.7rem;
+            opacity: 0.6;
+            color: #666;
+        }
+
+        #start-btn {
+            pointer-events: auto;
+            border: none;
+            outline: none;
+            padding: 10px 22px;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.16em;
+            background: #ff4d4d;
+            color: #ffffff;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+            box-shadow: 0 4px 12px rgba(255,77,77,0.3);
+        }
+
+        #start-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(255,77,77,0.4);
+            background: #ff5f5f;
+        }
+
+        #start-btn:active {
+            transform: translateY(0px);
+            box-shadow: 0 4px 12px rgba(255,77,77,0.3);
+            background: #e63b3b;
+        }
+
+        #theme-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: 2px solid rgba(0,0,0,0.1);
+            background: rgba(255,255,255,0.9);
+            cursor: pointer;
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+
+        #theme-toggle:hover {
+            transform: scale(1.1) rotate(15deg);
+            box-shadow: 0 6px 16px rgba(0,0,0,0.15);
+        }
+
+        /* toast for theme messages */
+        #theme-toast {
+            position: fixed;
+            left: 50%;
+            bottom: 30px;
+            transform: translateX(-50%) translateY(20px);
+            background: rgba(0,0,0,0.85);
+            color: #fefefe;
+            padding: 10px 18px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            letter-spacing: 0.04em;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+            z-index: 1100;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+            white-space: nowrap;
+        }
+
+        #theme-toast.visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* analog timer dial in header */
+        #analog-clock {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            border: 2px solid rgba(0,0,0,0.5);
+            position: relative;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+            background: rgba(255,255,255,0.9);
+        }
+
+        body.dark-theme #analog-clock {
+            background: rgba(20,20,20,0.9);
+            border-color: rgba(255,255,255,0.6);
+        }
+
+        .clock-center {
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            background: #ff4d4d;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .clock-hand {
+            position: absolute;
+            width: 2px;
+            background: #111;
+            top: 50%;
+            left: 50%;
+            transform-origin: 50% 100%;
+            transform: translate(-50%, -100%) rotate(0deg);
+            border-radius: 999px;
+        }
+
+        .clock-hand.hour {
+            height: 16px;
+            width: 3px;
+        }
+
+        .clock-hand.minute {
+            height: 20px;
+        }
+
+        .clock-hand.second {
+            height: 22px;
+            background: #ff4d4d;
+        }
+
+        body.dark-theme .clock-hand {
+            background: #f0f0f0;
+        }
+
+        body.dark-theme .clock-hand.second {
+            background: #ff4d4d;
+        }
+
+        body.dark-theme {
+            background-color: #1a1a1b;
+            color: #dcdcdc;
+        }
+
+        body.dark-theme h1 {
+            color: #dcdcdc;
+        }
+
+        body.dark-theme .status-display {
+            color: #dcdcdc;
+        }
+
+        body.dark-theme #theme-toggle {
+            background: rgba(40,40,40,0.9);
+            border-color: rgba(255,255,255,0.1);
+        }
+
+        body.dark-theme .intro-card {
+            background: rgba(30,30,30,0.95);
+            border-color: rgba(255,255,255,0.08);
+        }
+
+        body.dark-theme .intro-title,
+        body.dark-theme .intro-sub,
+        body.dark-theme .intro-list {
+            color: #dcdcdc;
+        }
+
+        body.dark-theme .intro-tag,
+        body.dark-theme .intro-block-title,
+        body.dark-theme .intro-meta,
+        body.dark-theme .intro-warning {
+            color: #aaa;
+        }
+
+        body.dark-theme #intro-screen {
+            background: radial-gradient(circle at top, #2b2b2d 0%, #111111 55%, #050505 100%);
+        }
+
+        @media (max-width: 720px) {
+            .intro-grid {
+                grid-template-columns: 1fr;
+            }
+            .intro-title {
+                font-size: 1.3rem;
+            }
+            #ui-layer {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="theme-toggle" title="Toggle Theme">🌙</div>
+
+    <div id="intro-screen">
+        <div class="intro-card">
+            <div class="intro-tag">Mechanical Interface // v1.1</div>
+            <h2 class="intro-title">Industrial Sand Timer</h2>
+            <p class="intro-sub">
+                Load sand from the side pile. Drop it into the top chamber. Watch it drain while the analog dial shows how much time you've armed.
+            </p>
+
+            <div class="intro-grid">
+                <div>
+                    <div class="intro-block-title">How it works</div>
+                    <ul class="intro-list">
+                        <li>🖱 <b>Move mouse</b> → control the shovel.</li>
+                        <li>🟫 <b>Click on side pile</b> → scoop sand.</li>
+                        <li>🔺 <b>Drop over top glass</b> → release to add ~30s.</li>
+                        <li>📉 <b>Spill it</b> → get roasted.</li>
+                    </ul>
+                </div>
+                <div>
+                    <div class="intro-block-title">Controls</div>
+                    <ul class="intro-list">
+                        <li>👉 <b>Right lever</b> → start/pause flow.</li>
+                        <li>👈 <b>Left lever</b> → flush bottom.</li>
+                        <li>⏱ <b>Red display</b> → time remaining (mm:ss).</li>
+                        <li>🕒 <b>Analog dial</b> → how "loaded" the timer is (0–10 min).</li>
+                    </ul>
+                    <p class="intro-warning">
+                        ⚠️ <b>Humor mode:</b> Spilling triggers sarcasm.
+                    </p>
+                </div>
+            </div>
+
+            <div class="intro-bottom">
+                <div class="intro-meta">
+                    MODE: <b>Enhanced</b><br/>
+                    INPUT: <b>Mouse only</b><br/>
+                    TIP: Load sand before opening gate.
+                </div>
+                <button id="start-btn">Enter Machine</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="loader">INITIALIZING MECHANISMS...</div>
+
+    <div id="ui-layer">
+        <header>
+            <div id="analog-clock">
+                <div class="clock-hand hour" id="clock-hour"></div>
+                <div class="clock-hand minute" id="clock-minute"></div>
+                <div class="clock-hand second" id="clock-second"></div>
+                <div class="clock-center"></div>
+            </div>
+            <div>
+                <h1>Industrial Timer // Enhanced</h1>
+                <div id="timer-readout">00:00</div>
+                <div id="particle-count">Top: 0 | Bottom: 0</div>
+            </div>
+        </header>
+
+        <div id="status-text" class="status-display">READY</div>
+
+        <div style="flex-grow: 1;"></div>
+    </div>
+
+    <!-- toast for theme jokes -->
+    <div id="theme-toast"></div>
+
+    <div id="canvas-container"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <script>
+        // ================================================================
+        // SCENE SETUP
+        // ================================================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xf5f5f5);
+        scene.fog = new THREE.FogExp2(0xf5f5f5, 0.035);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 4, 22);
+        camera.lookAt(0, 2, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(8, 15, 8);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.left = -15;
+        dirLight.shadow.camera.right = 15;
+        dirLight.shadow.camera.top = 15;
+        dirLight.shadow.camera.bottom = -15;
+        scene.add(dirLight);
+
+        const accentLight = new THREE.PointLight(0xff4d4d, 0.4, 25);
+        accentLight.position.set(0, 5, 0);
+        scene.add(accentLight);
+
+        // ================================================================
+        // MATERIALS
+        // ================================================================
+        const concreteMat = new THREE.MeshStandardMaterial({ 
+            color: 0xd0d0d0, 
+            roughness: 0.9, 
+            metalness: 0.1 
+        });
+        
+        const metalMat = new THREE.MeshStandardMaterial({ 
+            color: 0x888888, 
+            roughness: 0.3, 
+            metalness: 0.9 
+        });
+        
+        const accentMat = new THREE.MeshStandardMaterial({ 
+            color: 0xff3333, 
+            roughness: 0.6, 
+            metalness: 0.2, 
+            emissive: 0xff0000, 
+            emissiveIntensity: 0.3 
+        });
+        
+        const flushMat = new THREE.MeshStandardMaterial({ 
+            color: 0x3388ff, 
+            roughness: 0.6, 
+            metalness: 0.2, 
+            emissive: 0x0055ff, 
+            emissiveIntensity: 0.3 
+        });
+
+        const glassMat = new THREE.MeshPhysicalMaterial({
+            color: 0xffffff, 
+            metalness: 0.1, 
+            roughness: 0.05, 
+            transmission: 0.96,
+            thickness: 0.5, 
+            transparent: true, 
+            opacity: 0.4, 
+            side: THREE.DoubleSide
+        });
+
+        const sandMat = new THREE.PointsMaterial({
+            color: 0x8b7355, 
+            size: 0.12, 
+            transparent: true, 
+            opacity: 0.95
+        });
+
+        // ================================================================
+        // THEME TOGGLE + TOAST
+        // ================================================================
+        const themeToggle = document.getElementById('theme-toggle');
+        const themeToast = document.getElementById('theme-toast');
+        let isDarkTheme = false;
+        let toastTimeout = null;
+
+        function showThemeToast(message) {
+            themeToast.textContent = message;
+            themeToast.classList.add('visible');
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                themeToast.classList.remove('visible');
+            }, 2200);
+        }
+
+        themeToggle.addEventListener('click', () => {
+            isDarkTheme = !isDarkTheme;
+            document.body.classList.toggle('dark-theme', isDarkTheme);
+            themeToggle.textContent = isDarkTheme ? '☀️' : '🌙';
+            
+            scene.background = new THREE.Color(isDarkTheme ? 0x1a1a1b : 0xf5f5f5);
+            scene.fog = new THREE.FogExp2(isDarkTheme ? 0x1a1a1b : 0xf5f5f5, 0.035);
+            
+            concreteMat.color.setHex(isDarkTheme ? 0x2a2a2a : 0xd0d0d0);
+            metalMat.color.setHex(isDarkTheme ? 0x444444 : 0x888888);
+            sandMat.color.setHex(isDarkTheme ? 0xdddddd : 0x8b7355);
+
+            if (isDarkTheme) {
+                showThemeToast("🌑 Andhkaar kayam rahe... ha ha ha");
+            } else {
+                showThemeToast("☀️ Itni roshni kyun chahiye, bro?");
+            }
+        });
+
+        // ================================================================
+        // ANALOG TIMER DIAL (shows loaded time, not real time)
+        // ================================================================
+        const hHand = document.getElementById('clock-hour');
+        const mHand = document.getElementById('clock-minute');
+        const sHand = document.getElementById('clock-second');
+
+        function updateTimerDial(seconds) {
+            // Map 0–600s (0–10 minutes) to 0–360 degrees
+            const maxSeconds = 600;
+            const clamped = Math.max(0, Math.min(maxSeconds, seconds));
+            const ratio = clamped / maxSeconds;
+            const angle = ratio * 360;
+
+            const t = `translate(-50%, -100%) rotate(${angle}deg)`;
+            hHand.style.transform = t;
+            mHand.style.transform = t;
+            sHand.style.transform = t;
+        }
+        updateTimerDial(0);
+
+        // ================================================================
+        // OBJECTS
+        // ================================================================
+        const floor = new THREE.Mesh(
+            new THREE.PlaneGeometry(100, 100), 
+            concreteMat
+        );
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        const hourglassGroup = new THREE.Group();
+        hourglassGroup.position.y = -2.0;
+        scene.add(hourglassGroup);
+
+        const base = new THREE.Mesh(new THREE.BoxGeometry(6, 0.5, 6), concreteMat);
+        base.position.y = 0.25; 
+        base.receiveShadow = true;
+        base.castShadow = true;
+        hourglassGroup.add(base);
+
+        const topCap = new THREE.Mesh(new THREE.BoxGeometry(6, 0.5, 6), concreteMat);
+        topCap.position.y = 10; 
+        topCap.castShadow = true;
+        topCap.receiveShadow = true;
+        hourglassGroup.add(topCap);
+
+        const rodGeo = new THREE.CylinderGeometry(0.15, 0.15, 10, 8);
+        [ [2.5,2.5], [-2.5,2.5], [2.5,-2.5], [-2.5,-2.5] ].forEach(pos => {
+            const rod = new THREE.Mesh(rodGeo, metalMat);
+            rod.position.set(pos[0], 5, pos[1]);
+            rod.castShadow = true;
+            hourglassGroup.add(rod);
+        });
+
+        const chamberGeo = new THREE.CylinderGeometry(1.8, 1.8, 3.5, 32, 1, true);
+        const topGlass = new THREE.Mesh(chamberGeo, glassMat); 
+        topGlass.position.y = 7.5;
+        topGlass.castShadow = true;
+        
+        const botGlass = new THREE.Mesh(chamberGeo, glassMat); 
+        botGlass.position.y = 2.5;
+        botGlass.castShadow = true;
+        
+        hourglassGroup.add(topGlass, botGlass);
+
+        const bottomPlate = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.7, 1.9, 0.25, 32),
+            new THREE.MeshStandardMaterial({
+                color: 0x303030,
+                roughness: 0.85,
+                metalness: 0.1
+            })
+        );
+        bottomPlate.position.y = 1.9;
+        bottomPlate.receiveShadow = true;
+        bottomPlate.castShadow = true;
+        hourglassGroup.add(bottomPlate);
+
+        const gateGroup = new THREE.Group();
+        gateGroup.position.y = 5;
+        hourglassGroup.add(gateGroup);
+        
+        const gateRing = new THREE.Mesh(
+            new THREE.CylinderGeometry(2, 2, 0.4, 32), 
+            metalMat
+        );
+        gateRing.castShadow = true;
+        gateGroup.add(gateRing);
+        
+        const doorGeo = new THREE.BoxGeometry(1.4, 0.1, 2.8);
+        const doorL = new THREE.Mesh(doorGeo, new THREE.MeshStandardMaterial({color:0x222222})); 
+        doorL.position.set(-0.75, 0, 0);
+        doorL.castShadow = true;
+        
+        const doorR = new THREE.Mesh(doorGeo, new THREE.MeshStandardMaterial({color:0x222222})); 
+        doorR.position.set(0.75, 0, 0);
+        doorR.castShadow = true;
+        
+        gateGroup.add(doorL, doorR);
+
+        // LEVERS
+        function createLever(colorMat, yPos, xPos) {
+            const pivot = new THREE.Group();
+            pivot.position.set(xPos, yPos, 0);
+            hourglassGroup.add(pivot);
+
+            const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 0.5), concreteMat);
+            box.position.set(xPos > 0 ? -0.5 : 0.5, 0, 0);
+            box.castShadow = true;
+            box.receiveShadow = true;
+            pivot.add(box);
+
+            const handleGroup = new THREE.Group();
+            pivot.add(handleGroup);
+
+            const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3), metalMat);
+            rod.rotation.z = xPos > 0 ? Math.PI/2 : -Math.PI/2;
+            rod.position.y = 0.8;
+            rod.castShadow = true;
+            
+            const knob = new THREE.Mesh(new THREE.SphereGeometry(0.3), colorMat);
+            knob.position.y = 1.5;
+            knob.castShadow = true;
+
+            const mesh = new THREE.Group();
+            mesh.add(rod, knob);
+            handleGroup.add(mesh);
+            
+            handleGroup.rotation.z = Math.PI / 4; 
+
+            const hitBox = new THREE.Mesh(
+                new THREE.BoxGeometry(4, 4, 4),
+                new THREE.MeshBasicMaterial({visible:false})
+            );
+            hitBox.position.set(xPos, yPos, 0);
+            hourglassGroup.add(hitBox);
+
+            return { handle: handleGroup, hitbox: hitBox };
+        }
+
+        const flowLever = createLever(accentMat, 5, 3.5);
+        const flushLever = createLever(flushMat, 1.5, -3.5);
+
+        // SHOVEL
+        const shovelGroup = new THREE.Group();
+        scene.add(shovelGroup);
+
+        const shovelHandle = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.05, 0.05, 3.5, 8),
+            new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 0.8 })
+        );
+        shovelHandle.rotation.x = Math.PI / 2;
+        shovelHandle.position.z = 1.8;
+        shovelHandle.castShadow = true;
+        shovelGroup.add(shovelHandle);
+
+        const shovelBlade = new THREE.Mesh(
+            new THREE.BoxGeometry(1.4, 0.08, 0.9),
+            new THREE.MeshStandardMaterial({
+                color: 0x888888,
+                metalness: 0.8,
+                roughness: 0.3
+            })
+        );
+        shovelBlade.position.z = 2.4;
+        shovelBlade.rotation.x = -Math.PI / 10;
+        shovelBlade.castShadow = true;
+        shovelGroup.add(shovelBlade);
+
+        // ================================================================
+        // PARTICLES (SIDE PILE AT x = 8)
+        // ================================================================
+        const PARTICLE_COUNT = 7000; 
+        const PARTICLES_PER_30S = 1500; 
+        const FLOW_RATE = 0.6; 
+
+        const pGeo = new THREE.BufferGeometry();
+        const positions = new Float32Array(PARTICLE_COUNT * 3);
+        const states = new Int8Array(PARTICLE_COUNT); 
+        const velocities = new Float32Array(PARTICLE_COUNT);
+
+        // Sand pile centered at x = 8, z = 0
+        const PILE_X = 8;
+        for(let i=0; i<PARTICLE_COUNT; i++) {
+            const r = Math.random() * 3.5;
+            const theta = Math.random() * Math.PI * 2;
+            const h = (3.5 - r) * Math.random() * 0.5;
+            
+            positions[i*3]   = PILE_X + Math.cos(theta) * r;
+            positions[i*3+1] = h;
+            positions[i*3+2] = Math.sin(theta) * r;
+            
+            states[i] = 0;
+            velocities[i] = 0.05 + Math.random() * 0.15;
+        }
+
+        pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const particleSystem = new THREE.Points(pGeo, sandMat);
+        particleSystem.frustumCulled = false;
+        particleSystem.castShadow = true;
+        scene.add(particleSystem);
+
+        // ================================================================
+        // LOGIC
+        // ================================================================
+        let isGateOpen = false;
+        let isDragging = false;
+        let particlesInHand = [];
+
+        let hasStarted = false;
+        let hasRung = false;
+
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+        // Ground under side pile at x = 8
+        const groundHitBox = new THREE.Mesh(
+            new THREE.PlaneGeometry(20, 20),
+            new THREE.MeshBasicMaterial({visible:false})
+        );
+        groundHitBox.rotation.x = -Math.PI/2;
+        groundHitBox.position.set(PILE_X, 0, 0);
+        scene.add(groundHitBox);
+
+        const topHitBox = new THREE.Mesh(
+            new THREE.CylinderGeometry(4, 4, 8),
+            new THREE.MeshBasicMaterial({visible:false})
+        );
+        topHitBox.position.y = 8; 
+        scene.add(topHitBox);
+
+        const statusText = document.getElementById('status-text');
+        const timerReadout = document.getElementById('timer-readout');
+        const particleCount = document.getElementById('particle-count');
+
+        // BELL SOUND (audio only)
+        function playBellSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = playBellSound._ctx || new AudioCtx();
+                playBellSound._ctx = ctx;
+
+                const now = ctx.currentTime;
+                const frequencies = [880, 1320, 1760];
+                const gains = [0.3, 0.18, 0.12];
+
+                frequencies.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now);
+                    osc.frequency.exponentialRampToValueAtTime(freq * 0.95, now + 0.5);
+
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.exponentialRampToValueAtTime(gains[idx], now + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.0);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+
+                    osc.start(now);
+                    osc.stop(now + 2.0);
+                });
+
+            } catch(e) {
+                console.warn("Bell sound not supported:", e);
+            }
+        }
+
+        function onTimerEnd() {
+            if (hasRung) return;
+            hasRung = true;
+
+            playBellSound();
+
+            if (isGateOpen) {
+                toggleFlow();
+                setTimeout(() => {
+                    statusText.innerText = "⏰ TIME'S UP!";
+                    setTimeout(() => statusText.innerText = "READY", 3000);
+                }, 400);
+            } else {
+                statusText.innerText = "⏰ TIME'S UP!";
+                setTimeout(() => statusText.innerText = "READY", 3000);
+            }
+        }
+
+        function updateTimerDisplay() {
+            let topCount = 0;
+            let bottomCount = 0;
+            
+            for(let i=0; i<PARTICLE_COUNT; i++) {
+                if(states[i] === 2 || states[i] === 3) topCount++;
+                if(states[i] === 4) bottomCount++;
+            }
+
+            if (topCount > 0) {
+                hasStarted = true;
+                hasRung = false;
+            }
+
+            const PARTICLES_PER_SECOND = PARTICLES_PER_30S / 30; 
+            const seconds = Math.floor(topCount / PARTICLES_PER_SECOND);
+
+            const mm = Math.floor(seconds / 60).toString().padStart(2, '0');
+            const ss = (seconds % 60).toString().padStart(2, '0');
+            timerReadout.innerText = `${mm}:${ss}`;
+            particleCount.innerText = `Top: ${topCount} | Bottom: ${bottomCount}`;
+
+            // Update analog dial as "how much timer is loaded"
+            updateTimerDial(seconds);
+
+            if (hasStarted && topCount === 0 && !hasRung) {
+                onTimerEnd();
+            }
+        }
+
+        // INPUT
+        document.addEventListener('mousemove', (e) => {
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const target = new THREE.Vector3();
+            raycaster.ray.intersectPlane(dragPlane, target);
+
+            if(target) {
+                shovelGroup.position.x += (target.x - shovelGroup.position.x) * 0.35;
+                shovelGroup.position.z += (target.z - shovelGroup.position.z) * 0.35;
+                
+                let targetY = isDragging ? 0.7 : 2.0;
+                if(target.x < 4 && target.x > -4 && target.z < 4 && target.z > -4) {
+                     targetY = 8.0;
+                }
+                shovelGroup.position.y += (targetY - shovelGroup.position.y) * 0.2;
+                
+                const targetRotX = isDragging ? -Math.PI/8 : 0;
+                const targetRotZ = isDragging ? -Math.PI/8 : 0;
+                shovelGroup.rotation.x += (targetRotX - shovelGroup.rotation.x) * 0.2;
+                shovelGroup.rotation.z += (targetRotZ - shovelGroup.rotation.z) * 0.2;
+
+                if(particlesInHand.length > 0) {
+                    particlesInHand.forEach((idx, i) => {
+                        const angle = (i % 10) * 0.6;
+                        const r = (i / particlesInHand.length) * 0.5;
+                        const px = shovelGroup.position.x + Math.cos(angle)*r;
+                        const py = shovelGroup.position.y + 0.2 + Math.random()*0.1;
+                        const pz = shovelGroup.position.z + Math.sin(angle)*r + 1.0; 
+                        positions[idx*3] += (px - positions[idx*3]) * 0.5;
+                        positions[idx*3+1] += (py - positions[idx*3+1]) * 0.5;
+                        positions[idx*3+2] += (pz - positions[idx*3+2]) * 0.5;
+                    });
+                    particleSystem.geometry.attributes.position.needsUpdate = true;
+                }
+            }
+        });
+
+        document.addEventListener('mousedown', () => {
+            raycaster.setFromCamera(mouse, camera);
+
+            const hitFlow = raycaster.intersectObject(flowLever.hitbox);
+            if(hitFlow.length > 0) {
+                toggleFlow();
+                return;
+            }
+
+            const hitFlush = raycaster.intersectObject(flushLever.hitbox);
+            if(hitFlush.length > 0) {
+                toggleFlush();
+                return;
+            }
+
+            if(isGateOpen) return;
+
+            const hitGround = raycaster.intersectObject(groundHitBox);
+            if(hitGround.length > 0) {
+                isDragging = true;
+                new TWEEN.Tween(shovelGroup.rotation).to({x: Math.PI/4}, 200).yoyo(true).repeat(1).start();
+                const scoopCenter = hitGround[0].point;
+                let count = 0;
+                
+                for(let i=0; i<PARTICLE_COUNT; i++) {
+                    if(states[i] === 0 && count < PARTICLES_PER_30S) {
+                        const dx = positions[i*3] - scoopCenter.x;
+                        const dz = positions[i*3+2] - scoopCenter.z;
+                        if(dx*dx + dz*dz < 9.0) { 
+                            states[i] = 1; 
+                            particlesInHand.push(i);
+                            count++;
+                        }
+                    }
+                }
+                if(count > 0) {
+                    statusText.textContent = "CARRYING SAND";
+                    statusText.style.opacity = "0.15";
+                }
+            }
+        });
+
+        document.addEventListener('mouseup', () => {
+            if(!isDragging) return;
+            isDragging = false;
+
+            raycaster.setFromCamera(mouse, camera);
+            const hitTop = raycaster.intersectObject(topHitBox);
+
+            if(hitTop.length > 0 && particlesInHand.length > 0) {
+                new TWEEN.Tween(shovelGroup.rotation).to({x: Math.PI/2}, 300).yoyo(true).repeat(1).start();
+                
+                particlesInHand.forEach(idx => {
+                    states[idx] = 2;
+                    const ang = Math.random()*6.28;
+                    const r = Math.random()*1.5;
+                    positions[idx*3]   = Math.cos(ang)*r;
+                    positions[idx*3+1] = 5.5 + Math.random()*2; 
+                    positions[idx*3+2] = Math.sin(ang)*r;
+                });
+                
+                const successMessages = [
+                    "⭐ ADDED ~30s, NICE.",
+                    "✨ SMOOTH DELIVERY!",
+                    "🎯 PERFECT DROP!",
+                    "👌 NAILED IT!",
+                ];
+                statusText.innerText = successMessages[Math.floor(Math.random() * successMessages.length)];
+                statusText.style.opacity = "0.15";
+                setTimeout(() => {
+                    statusText.innerText = "READY";
+                    statusText.style.opacity = "0.08";
+                }, 1500);
+            } else if(particlesInHand.length > 0) {
+                // spilled → send them back to the side pile at x = 8
+                particlesInHand.forEach(idx => { 
+                    states[idx] = 0;
+                    const r = Math.random()*3;
+                    const th = Math.random()*6.28;
+                    positions[idx*3]   = PILE_X + Math.cos(th)*r;
+                    positions[idx*3+1] = Math.random()*0.5;
+                    positions[idx*3+2] = Math.sin(th)*r;
+                });
+
+                const funnyMessages = [
+                    "💀 You spilled the sand, bro.",
+                    "🤦 Bro... how you drop THAT?",
+                    "😒 Gravity 1 — You 0.",
+                    "🧹 Clean that up, peasant.",
+                    "📉 Skill issue detected.",
+                    "🫠 Sand everywhere... amateur.",
+                    "🙄 Not again... you klutz.",
+                    "🎪 Ever heard of aim?",
+                    "💩 That was embarrassing.",
+                ];
+
+                statusText.innerText = funnyMessages[Math.floor(Math.random() * funnyMessages.length)];
+                statusText.style.opacity = "0.2";
+
+                setTimeout(() => {
+                    statusText.innerText = "READY";
+                    statusText.style.opacity = "0.08";
+                }, 2500);
+            }
+            
+            particlesInHand = [];
+            particleSystem.geometry.attributes.position.needsUpdate = true;
+            updateTimerDisplay();
+        });
+
+        function toggleFlow() {
+            isGateOpen = !isGateOpen;
+            const targetRot = isGateOpen ? -Math.PI/4 : Math.PI/4;
+            const doorOffset = isGateOpen ? 1.6 : 0.8;
+
+            new TWEEN.Tween(flowLever.handle.rotation)
+                .to({z: targetRot}, 400)
+                .easing(TWEEN.Easing.Cubic.Out)
+                .start();
+            new TWEEN.Tween(doorL.position).to({x: -doorOffset}, 400).start();
+            new TWEEN.Tween(doorR.position).to({x: doorOffset}, 400).start();
+            
+            statusText.innerText = isGateOpen ? "FLOWING..." : "PAUSED";
+            statusText.style.opacity = "0.15";
+            setTimeout(() => {
+                if(!isGateOpen) {
+                    statusText.innerText = "READY";
+                    statusText.style.opacity = "0.08";
+                }
+            }, 1500);
+        }
+
+        function toggleFlush() {
+            new TWEEN.Tween(flushLever.handle.rotation)
+                .to({z: -Math.PI/4}, 300)
+                .yoyo(true)
+                .repeat(1)
+                .start();
+
+            let count = 0;
+            for(let i=0; i<PARTICLE_COUNT; i++) {
+                if(states[i] === 4) {
+                    states[i] = 5;
+                    velocities[i] = 0.1 + Math.random()*0.2;
+                    count++;
+                }
+            }
+
+            if(count > 0) {
+                const flushMessages = [
+                    "🚽 FLUSHING THE LOSSES...",
+                    "🌊 YEETING SAND INTO VOID.",
+                    "🧻 Bye-bye bottom pile.",
+                    "🌀 Resetting bad decisions.",
+                    "💨 WHOOSH! All gone.",
+                ];
+                statusText.innerText = flushMessages[Math.floor(Math.random() * flushMessages.length)];
+                statusText.style.opacity = "0.2";
+                setTimeout(() => {
+                    statusText.innerText = "READY";
+                    statusText.style.opacity = "0.08";
+                }, 2000);
+            } else {
+                statusText.innerText = "NOTHING TO FLUSH.";
+                statusText.style.opacity = "0.15";
+                setTimeout(() => {
+                    statusText.innerText = "READY";
+                    statusText.style.opacity = "0.08";
+                }, 1500);
+            }
+            updateTimerDisplay();
+        }
+
+        // TWEEN
+        const TWEEN = {
+            _tweens: [],
+            update: function() {
+                const now = Date.now();
+                this._tweens = this._tweens.filter(t => t.update(now));
+            },
+            Tween: function(obj) {
+                this.obj = obj; this.target = {}; this.duration = 1000; this.easingFn = k => k;
+                this.to = function(t, d) { this.target = t; this.duration = d; return this; };
+                this.easing = function(fn) { this.easingFn = fn; return this; };
+                this.yoyo = function(b) { this._yoyo = b; return this; };
+                this.repeat = function(c) { this._repeat = c; return this; };
+                this.start = function() {
+                    this.startTime = Date.now(); this.startValues = {};
+                    for(let k in this.target) this.startValues[k] = this.obj[k];
+                    TWEEN._tweens.push(this); return this;
+                };
+                this.update = function(now) {
+                    let p = (now - this.startTime) / this.duration;
+                    if(p >= 1) {
+                        if(this._repeat > 0) {
+                            this._repeat--; this.startTime = now;
+                            if(this._yoyo) {
+                                for(let k in this.target) { 
+                                    let temp = this.startValues[k]; this.startValues[k] = this.target[k]; this.target[k] = temp; 
+                                }
+                            }
+                            return true;
+                        }
+                        p = 1;
+                    }
+                    const v = this.easingFn(p);
+                    for(let k in this.target) {
+                        this.obj[k] = this.startValues[k] + (this.target[k] - this.startValues[k]) * v;
+                    }
+                    return p < 1;
+                };
+            },
+            Easing: { 
+                Cubic: { Out: k => --k * k * k + 1 },
+                Quadratic: { InOut: k => k < 0.5 ? 2*k*k : -1+(4-2*k)*k }
+            }
+        };
+
+        let flowAccumulator = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            TWEEN.update();
+
+            if(isGateOpen) {
+                flowAccumulator += FLOW_RATE;
+                
+                while(flowAccumulator >= 1) {
+                    let released = false;
+                    for(let i=0; i<PARTICLE_COUNT; i++) {
+                        if(states[i] === 2) { 
+                            states[i] = 3;
+                            positions[i*3]   = (Math.random()-0.5)*0.15;
+                            positions[i*3+2] = (Math.random()-0.5)*0.15;
+                            flowAccumulator--;
+                            released = true;
+                            break; 
+                        }
+                    }
+                    if(!released) {
+                        flowAccumulator = 0;
+                        break;
+                    }
+                }
+                updateTimerDisplay();
+            }
+
+            for(let i=0; i<PARTICLE_COUNT; i++) {
+                const s = states[i];
+                if(s === 0 || s === 1) continue;
+
+                if(s === 2) {
+                    if(Math.random() < 0.03 && positions[i*3+1] > 6.0) {
+                        positions[i*3+1] -= 0.015;
+                    }
+                }
+
+                if(s === 3) {
+                    positions[i*3+1] -= velocities[i] * 2.5;
+
+                    if (positions[i*3+1] < 2.0) { 
+                        states[i] = 4;
+                        const a = Math.random() * Math.PI * 2;
+                        const r = Math.random() * 1.4;
+                        positions[i*3]   = Math.cos(a) * r;
+                        positions[i*3+1] = 1.8 + Math.random() * 0.3;
+                        positions[i*3+2] = Math.sin(a) * r;
+                    }
+                }
+
+                if(s === 4) {
+                    if(Math.random() < 0.01 && positions[i*3+1] < 2.3) {
+                        positions[i*3+1] += 0.008;
+                    }
+                }
+
+                if(s === 5) {
+                    positions[i*3+1] -= velocities[i] * 3; 
+                    if(positions[i*3+1] < -10) {
+                        states[i] = 0;
+                        const r = Math.random()*3;
+                        const th = Math.random()*6.28;
+                        positions[i*3]   = PILE_X + Math.cos(th)*r;
+                        positions[i*3+1] = Math.random()*0.5;
+                        positions[i*3+2] = Math.sin(th)*r;
+                    }
+                }
+            }
+
+            particleSystem.geometry.attributes.position.needsUpdate = true;
+            renderer.render(scene, camera);
+        }
+
+        // LOADER + INTRO
+        setTimeout(() => {
+            document.getElementById('loader').style.opacity = 0;
+            setTimeout(()=>document.getElementById('loader').remove(), 1000);
+            animate();
+        }, 1000);
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        const introScreen = document.getElementById('intro-screen');
+        const startBtn = document.getElementById('start-btn');
+
+        startBtn.addEventListener('click', () => {
+            introScreen.style.opacity = '0';
+            introScreen.style.pointerEvents = 'none';
+            setTimeout(() => {
+                introScreen.style.display = 'none';
+            }, 650);
+        });
+    </script>
+</body>
+</html>
